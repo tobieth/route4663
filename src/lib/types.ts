@@ -28,13 +28,35 @@ export type VenueStatus =
   | "pending_adapter"
   | "error";
 
+export interface SplitLegQuote {
+  label: string;
+  fee?: number;
+  pathHex?: string;
+  amountInRaw: string;
+  amountOutRaw: string;
+  sharePct: number;
+}
+
 export interface RouteQuote {
   id: string;
   venue: string;
-  venueType: "amm_v3_direct" | "amm_v3_multihop" | "rfq_0x" | "prop_amm_rialto" | "aggregator_1inch";
+  venueType:
+    | "amm_v3_direct"
+    | "amm_v3_multihop"
+    | "amm_v3_split"
+    | "rfq_0x"
+    | "prop_amm_rialto"
+    | "aggregator_1inch";
   label: string;
   pathLabels: string[];
+  /** Uniswap V3 pool fee tier in hundredths of a bip (e.g. 500 = 0.05%) */
+  rawFee?: number;
+  /** Fee tier in basis points (e.g. 5 = 0.05%) */
   feeTierBps?: number;
+  /** Encoded Uniswap V3 path hex for exactInput multi-hop execution */
+  encodedPathHex?: string;
+  /** Split legs when venueType === "amm_v3_split" */
+  splitLegs?: SplitLegQuote[];
   poolAddress?: string;
   status: VenueStatus;
   statusReason?: string;
@@ -122,5 +144,48 @@ export interface HealthResponse {
     oneInch: "pending_adapter";
     yahooParity: "live";
   };
+  routerAddress: string | null;
+  executionMode: "route4663" | "swaprouter02";
   checkedAt: string;
+}
+
+export interface FeesTokenStat {
+  symbol: string;
+  address: string;
+  decimals: number;
+  feesRaw: string;
+  feesFormatted: string;
+  volumeInRaw: string;
+  volumeInFormatted: string;
+}
+
+export interface FeesResponse {
+  chainId: number;
+  rpcReachable: boolean;
+  routerDeployed: boolean;
+  routerAddress: string | null;
+  fallbackRouter: string;
+  feeBps: number | null;
+  maxFeeBps: number;
+  feeRecipient: string | null;
+  paused: boolean | null;
+  totalSwaps: string;
+  tokenStats: FeesTokenStat[];
+  checkedAt: string;
+  error?: string;
+}
+
+export interface ExecutedTradeRecord {
+  txHash: string;
+  timestamp: string;
+  fromSymbol: string;
+  toSymbol: string;
+  amountInFormatted: string;
+  amountOutFormatted: string;
+  uiSharesFormatted?: string;
+  routeLabel: string;
+  executionTarget: "Route4663" | "SwapRouter02";
+  savingsUsd?: number | null;
+  effectiveUsdPerShare?: number | null;
+  parityDeltaBps?: number | null;
 }

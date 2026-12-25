@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPublicClient, robinhoodRpcUrl } from "@/lib/chain";
 import { ROBINHOOD_CHAIN_ID } from "@/lib/constants";
+import { getConfiguredRouterAddress } from "@/lib/routerAbi";
 import type { HealthResponse } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export async function GET() {
 
   const latencyMs = blockNumber !== null ? Date.now() - started : null;
   const zeroExConfigured = Boolean(process.env.ZEROEX_API_KEY?.trim());
+  const routerAddress = getConfiguredRouterAddress();
 
   const payload: HealthResponse = {
     status: blockNumber !== null ? "ok" : "degraded",
@@ -37,6 +39,8 @@ export async function GET() {
       oneInch: "pending_adapter",
       yahooParity: "live",
     },
+    routerAddress,
+    executionMode: routerAddress ? "route4663" : "swaprouter02",
     checkedAt: new Date().toISOString(),
   };
 

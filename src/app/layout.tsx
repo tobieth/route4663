@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Navbar } from "@/components/Navbar";
+import { WalletProvider } from "@/components/WalletContext";
 
 export const metadata: Metadata = {
   title: "Route4663 — StockDex | Best-Fill Router for Robinhood Chain",
   description:
-    "ERC-8056-aware multi-venue quote router and Wall Street parity desk for tokenized stocks on Robinhood Chain (Chain ID 4663).",
+    "ERC-8056-aware non-custodial best-fill router and Wall Street parity desk for tokenized stocks on Robinhood Chain (Chain ID 4663).",
 };
 
 export default function RootLayout({
@@ -24,22 +25,24 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-canvas font-sans text-ink antialiased">
-        <Navbar />
-        <main className="mx-auto max-w-[1280px] px-4 pb-24 pt-6 sm:px-6 lg:px-8">
-          {children}
-        </main>
-        <footer className="border-t border-border bg-surface">
-          <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="font-mono font-semibold text-ink">ROUTE4663 · STOCKDEX</span>
-              <span>Phase 1: Read-Only Quote &amp; Parity Desk</span>
-              <span className="font-mono text-dim">Chain ID 4663</span>
+        <WalletProvider>
+          <Navbar />
+          <main className="mx-auto max-w-[1280px] px-4 pb-24 pt-6 sm:px-6 lg:px-8">
+            {children}
+          </main>
+          <footer className="border-t border-border bg-surface">
+            <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-8 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="font-mono font-semibold text-ink">ROUTE4663 · STOCKDEX</span>
+                <span>Non-Custodial Best-Fill Router</span>
+                <span className="font-mono text-dim">Chain ID 4663</span>
+              </div>
+              <div>
+                Not financial advice. Stock tokens carry issuer &amp; regional restrictions.
+              </div>
             </div>
-            <div>
-              Not financial advice. Stock tokens carry issuer &amp; regional restrictions.
-            </div>
-          </div>
-        </footer>
+          </footer>
+        </WalletProvider>
       </body>
     </html>
   );

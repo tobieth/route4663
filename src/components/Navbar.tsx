@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Activity, ArrowLeftRight, Bot, Coins, Radar, X } from "lucide-react";
 import type { HealthResponse } from "@/lib/types";
 import { Route4663CubeLogo } from "./Vectors3D";
+import { WalletButton } from "./WalletButton";
 
 const NAV_ITEMS = [
   { href: "/", label: "Router", icon: ArrowLeftRight },
@@ -55,8 +56,9 @@ export function Navbar() {
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-signal" />
               <span className="text-slate-200">
-                <strong className="font-semibold text-white">Phase 1 Read-Only:</strong> Zero wallet
-                custody. Tokenized stocks are restricted in the US, UK, Canada &amp; Switzerland.
+                <strong className="font-semibold text-white">Non-Custodial Swap Router:</strong>{" "}
+                Tokenized stocks are restricted in the US, UK, Canada &amp; Switzerland. Browse
+                freely; verify eligibility before trading.
               </span>
             </div>
             <button
@@ -135,12 +137,7 @@ export function Navbar() {
               )}
             </div>
 
-            <Link
-              href="/scanner"
-              className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white shadow-pill transition hover:bg-slate-800"
-            >
-              Live Scanner
-            </Link>
+            <WalletButton />
           </div>
         </div>
 

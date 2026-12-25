@@ -126,7 +126,7 @@ async function quoteUniswapV3Direct(
   );
 
   const quotePromises = poolResults.map(async ({ fee, pool }): Promise<RouteQuote> => {
-    const feePct = (fee / 10_000).toFixed(fee < 1000 ? 2 : 2).replace(/\.00$/, "");
+    const feePct = (fee / 10_000).toFixed(2).replace(/\.00$/, "");
     const id = `uni-v3-direct-${fee}`;
     const label = `Uniswap V3 (${feePct}%)`;
 
@@ -137,6 +137,7 @@ async function quoteUniswapV3Direct(
         venueType: "amm_v3_direct",
         label,
         pathLabels: [fromToken.symbol, toToken.symbol],
+        rawFee: fee,
         feeTierBps: fee / 100,
         status: "no_pool",
         statusReason: "Pool not deployed for this fee tier",
@@ -177,6 +178,7 @@ async function quoteUniswapV3Direct(
           venueType: "amm_v3_direct",
           label,
           pathLabels: [fromToken.symbol, toToken.symbol],
+          rawFee: fee,
           feeTierBps: fee / 100,
           poolAddress: pool,
           status: "live",
@@ -226,6 +228,7 @@ async function quoteUniswapV3Direct(
         venueType: "amm_v3_direct",
         label,
         pathLabels: [fromToken.symbol, toToken.symbol],
+        rawFee: fee,
         feeTierBps: fee / 100,
         poolAddress: pool,
         status: "live",
@@ -247,6 +250,7 @@ async function quoteUniswapV3Direct(
         venueType: "amm_v3_direct",
         label,
         pathLabels: [fromToken.symbol, toToken.symbol],
+        rawFee: fee,
         feeTierBps: fee / 100,
         poolAddress: pool,
         status: "error",
@@ -263,6 +267,133 @@ async function quoteUniswapV3Direct(
   });
 
   return Promise.all(quotePromises);
+}
+
+/** Real on-chain split-order optimizer across the top 2 direct Uniswap V3 pools */
+async function quoteUniswapV3Split(
+  fromToken: LiveTokenInfo,
+  toToken: LiveTokenInfo,
+  amountInRaw: bigint,
+  directRoutes: RouteQuote[],
+  stockMarket: MarketPrice | null,
+  ethUsd: number | null,
+): Promise<RouteQuote | null> {
+  const liveDirect = directRoutes
+    .filter((r) => r.status === "live" && r.rawFee !== undefined)
+    .sort((a, b) => {
+      const diff = BigInt(b.amountOutRaw) - BigInt(a.amountOutRaw);
+      return diff < 0n ? -1 : diff > 0n ? 1 : 0;
+    });
+
+  if (liveDirect.length < 2) return null;
+
+  const top1 = liveDirect[0];
+  const top2 = liveDirect[1];
+  const bestSingleOut = BigInt(top1.amountOutRaw);
+  const client = getPublicClient();
+
+  const ratios: Array<[number, number]> = [
+    [70, 30],
+    [60, 40],
+    [50, 50],
+  ];
+
+  let winningSplit: RouteQuote | null = null;
+  let winningOut = bestSingleOut;
+
+  await Promise.all(
+    ratios.map(async ([p1, p2]) => {
+      try {
+        const amt1 = (amountInRaw * BigInt(p1)) / 100n;
+        const amt2 = amountInRaw - amt1;
+        if (amt1 <= 0n || amt2 <= 0n) return;
+
+        const [q1, q2] = await Promise.all([
+          client.simulateContract({
+            address: CONTRACTS.uniswapV3QuoterV2,
+            abi: UNISWAP_V3_QUOTER_V2_ABI,
+            functionName: "quoteExactInputSingle",
+            args: [
+              {
+                tokenIn: fromToken.address,
+                tokenOut: toToken.address,
+                amountIn: amt1,
+                fee: top1.rawFee!,
+                sqrtPriceLimitX96: 0n,
+              },
+            ],
+          }),
+          client.simulateContract({
+            address: CONTRACTS.uniswapV3QuoterV2,
+            abi: UNISWAP_V3_QUOTER_V2_ABI,
+            functionName: "quoteExactInputSingle",
+            args: [
+              {
+                tokenIn: fromToken.address,
+                tokenOut: toToken.address,
+                amountIn: amt2,
+                fee: top2.rawFee!,
+                sqrtPriceLimitX96: 0n,
+              },
+            ],
+          }),
+        ]);
+
+        const totalOut = q1.result[0] + q2.result[0];
+        if (totalOut > winningOut) {
+          winningOut = totalOut;
+          const totalGas = q1.result[3] + q2.result[3];
+          const f1 = (top1.rawFee! / 10_000).toFixed(2).replace(/\.00$/, "");
+          const f2 = (top2.rawFee! / 10_000).toFixed(2).replace(/\.00$/, "");
+          const { uiShares, usdPerShare } = computeUsdPerShare(
+            fromToken,
+            toToken,
+            amountInRaw,
+            totalOut,
+            ethUsd,
+          );
+          winningSplit = {
+            id: `uni-v3-split-${p1}-${p2}`,
+            venue: "Route4663 Split",
+            venueType: "amm_v3_split",
+            label: `Split ${p1}/${p2} (${f1}% + ${f2}%)`,
+            pathLabels: [fromToken.symbol, `${p1}%/${p2}%`, toToken.symbol],
+            splitLegs: [
+              {
+                label: `Uni V3 (${f1}%)`,
+                fee: top1.rawFee,
+                amountInRaw: amt1.toString(),
+                amountOutRaw: q1.result[0].toString(),
+                sharePct: p1,
+              },
+              {
+                label: `Uni V3 (${f2}%)`,
+                fee: top2.rawFee,
+                amountInRaw: amt2.toString(),
+                amountOutRaw: q2.result[0].toString(),
+                sharePct: p2,
+              },
+            ],
+            status: "live",
+            statusReason: "Atomic multi-pool split via Route4663.sol beats every single pool",
+            amountInRaw: amountInRaw.toString(),
+            amountOutRaw: totalOut.toString(),
+            amountInFormatted: formatAmount(Number(formatUnits(amountInRaw, fromToken.decimals))),
+            amountOutFormatted: formatAmount(Number(formatUnits(totalOut, toToken.decimals))),
+            uiSharesFormatted: uiShares !== null ? formatAmount(uiShares, 4) : undefined,
+            effectiveUsdPerShare: usdPerShare,
+            parityDeltaBps: computeParityDeltaBps(usdPerShare, stockMarket),
+            gasEstimate: totalGas.toString(),
+            gasCostUsd: estimateGasUsd(totalGas, ethUsd),
+          };
+        }
+      } catch {
+        // ignore failing split probes
+      }
+    }),
+  );
+
+  return winningSplit;
 }
 
 async function quoteUniswapV3ViaIntermediate(
@@ -348,6 +479,7 @@ async function quoteUniswapV3ViaIntermediate(
           label: `Uniswap V3 via ${mid.symbol} (${f1Pct}%→${f2Pct}%)`,
           pathLabels: [fromToken.symbol, mid.symbol, toToken.symbol],
           feeTierBps: (fee1 + fee2) / 100,
+          encodedPathHex: path,
           status: "live",
           amountInRaw: amountInRaw.toString(),
           amountOutRaw: amountOut.toString(),
@@ -568,7 +700,13 @@ export async function getBestFillQuote(params: {
         : Promise.resolve([]),
       quoteZeroExIfConfigured(fromToken, toToken, amountInRaw, stockMarket, ethUsd),
     ]);
-    routes = [...directV3, ...multihopV3, zeroEx];
+
+    const splitRoute =
+      amountInRaw !== null
+        ? await quoteUniswapV3Split(fromToken, toToken, amountInRaw, directV3, stockMarket, ethUsd)
+        : null;
+
+    routes = [...directV3, ...multihopV3, ...(splitRoute ? [splitRoute] : []), zeroEx];
   } else {
     routes = [
       {
@@ -598,7 +736,7 @@ export async function getBestFillQuote(params: {
       label: "Rialto propAMM / Stylus RFQ",
       pathLabels: [fromToken.symbol, toToken.symbol],
       status: "pending_adapter",
-      statusReason: "Adapter scheduled for Phase 2 once RFQ credentials are provisioned",
+      statusReason: "Partner RFQ adapter — allowlistable in Route4663.sol once provisioned",
       amountInRaw: "0",
       amountOutRaw: "0",
       amountInFormatted: "0",
@@ -611,7 +749,7 @@ export async function getBestFillQuote(params: {
       label: "1inch Fusion / Router",
       pathLabels: [fromToken.symbol, toToken.symbol],
       status: "pending_adapter",
-      statusReason: "Adapter scheduled for Phase 2 when ONEINCH_API_KEY is enabled",
+      statusReason: "Set ONEINCH_API_KEY once 1inch supports Chain 4663",
       amountInRaw: "0",
       amountOutRaw: "0",
       amountInFormatted: "0",
