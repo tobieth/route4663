@@ -8,7 +8,7 @@ export const ROBINHOOD_EXPLORER_URL = "https://robinhoodchain.blockscout.com";
 export const CONTRACTS = {
   uniswapV3Factory: "0x1f7d7550B1b028f7571E69A784071F0205FD2EfA" as Address,
   uniswapV3QuoterV2: "0x33e885eD0Ec9bF04EcfB19341582aADCb4c8A9E7" as Address,
-  uniswapV3SwapRouter02: "0xcaf6c0d489b4b0870f032227d8db547848df5cb2" as Address,
+  uniswapV3SwapRouter02: "0xCAf6c0d489b4B0870F032227d8Db547848DF5cB2" as Address,
   uniswapV4PoolManager: "0x8366a39cc670b4001a1121b8f6a443a643e40951" as Address,
   uniswapV4Quoter: "0x8dc178efb8111bb0973dd9d722ebeff267c98f94" as Address,
   uniswapV4UniversalRouter: "0x8876789976dEcBfCbBbe364623C63652db8C0904" as Address,

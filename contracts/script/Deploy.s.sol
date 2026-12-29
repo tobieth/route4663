@@ -19,7 +19,7 @@ contract DeployRoute4663 {
     VmDeploy constant vm = VmDeploy(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     /// @notice Canonical Uniswap V3 SwapRouter02 on Robinhood Chain (Chain ID 4663)
-    address constant DEFAULT_SWAP_ROUTER_02 = 0xcaf6c0d489b4b0870f032227d8db547848df5cb2;
+    address constant DEFAULT_SWAP_ROUTER_02 = 0xCAf6c0d489b4B0870F032227d8Db547848DF5cB2;
 
     function run() external returns (Route4663 deployed) {
         address owner = vm.envAddress("OWNER_ADDRESS");
